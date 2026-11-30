@@ -16,7 +16,7 @@ export class NSCombinedChartRenderer extends com.github.mikephil.charting.render
     this._chart = chart;
     this._configs = configs;
     this._plotBandDrawer = new PlotBandDrawer(chart, plotBands);
-    this.createRenderers();
+    this.createCustomRenderers();
   }
 
   static create(chartView: any, configs?: BarDataSetConfig[], plotBands?: PlotBandConfig[]): NSCombinedChartRenderer {
@@ -46,11 +46,7 @@ export class NSCombinedChartRenderer extends com.github.mikephil.charting.render
     this._chart?.invalidate();
   }
 
-  public createRenderers(): void {
-    super.createRenderers();
-    // super constructor calls createRenderers which is before our custom setup, hence check if this._chart already exists
-    if (!this.mRenderers || !this._chart) return;
-
+  private createCustomRenderers(): void {
     const size = this.mRenderers.size();
     for (let i = 0; i < size; i++) {
       const currentRenderer = this.mRenderers.get(i);

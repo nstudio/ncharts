@@ -1,3 +1,10 @@
+## 1.1.3 (2026-11-30)
+
+### 🩹 Fixes
+- fix Android CombinedChartRenderer initialization crash caused by overriding a native method invoked during superclass construction
+- fix custom renderer initialization order to preserve custom sub-renderers after chart data updates
+- fix dataset configuration index alignment when optional bar dataset configurations are missing
+
 ## 1.1.2 (2026-11-30)
 
 ### 🩹 Fixes

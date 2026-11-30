@@ -377,11 +377,9 @@ export class CombinedChart extends CombinedChartBase {
     this._retainedDataObjects.length = 0;
 
     // Setup of non-default draw order, order matters (before setting data)
-    if ((this.data as CombinedChartData)?.drawOrder) {
-      const order: Array<DrawOrderCombinedChart> = this.data.drawOrder;
-
+    const order = this.data?.drawOrder;
+    if (order) {
       const toAndroidDrawOrder = (value: DrawOrderCombinedChart) => com.github.mikephil.charting.charts.CombinedChart.DrawOrder[value];
-
       const orderArray = java.lang.reflect.Array.newInstance(com.github.mikephil.charting.charts.CombinedChart.DrawOrder.class, order.length) as androidNative.Array<com.github.mikephil.charting.charts.CombinedChart.DrawOrder>;
 
       for (let i = 0; i < order.length; i++) {
@@ -516,10 +514,12 @@ export class CombinedChart extends CombinedChartBase {
       combinedData.setData(candleData);
     }
 
-    // install custom renderer if needed
-    this._updateCustomRenderer();
-
+    // Restore the native renderer before updating the data
+    this._combinedRenderer?.detach();
+    this._combinedRenderer = null;
     instance.setData(combinedData);
+    // Install the custom renderer using the updated data
+    this._updateCustomRenderer();
     instance.invalidate();
 
     // data and animation properties cannot be set in a guranteed order
@@ -528,7 +528,7 @@ export class CombinedChart extends CombinedChartBase {
   }
 
   private _updateCustomRenderer() {
-    const barConfigs = this.data?.barData?.dataSets?.map((ds) => ds.config).filter(Boolean) ?? [];
+    const barConfigs = this.data?.barData?.dataSets?.map((ds) => ds.config ?? {}) ?? [];
     const needsCustomRenderer = this.yAxis?.plotBands?.length || barConfigs.some((cfg) => cfg?.drawValuesInside);
     if (!needsCustomRenderer) {
       this._combinedRenderer?.detach();
@@ -536,7 +536,7 @@ export class CombinedChart extends CombinedChartBase {
     } else {
       this._combinedRenderer?.detach();
       this._combinedRenderer = NSCombinedChartRenderer.create(this._native, barConfigs, this.yAxis?.plotBands);
-      this._native.notifyDataSetChanged();
+      this._native!.notifyDataSetChanged();
     }
   }
 
@@ -559,7 +559,7 @@ export class CombinedChart extends CombinedChartBase {
     if (!this._native) return;
 
     if (!highlights || highlights.length === 0) {
-      this._native.highlightValues(null);
+      this._native.highlightValues(null as any);
       return;
     }
 
