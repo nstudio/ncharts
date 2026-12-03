@@ -315,6 +315,9 @@ export abstract class BarLineChartViewBase extends ChartViewBase {
   /** Extra offsets */
   public extraOffsets: ViewPortOffset = undefined;
 
+  /** Fixed viewport offsets. All four values must be provided; otherwise automatic offsets are used. */
+  public viewPortOffsets: ViewPortOffset | null = null;
+
   /** Y-axis configuration */
   public yAxis: YAxisConfigDual | undefined;
 
@@ -657,6 +660,14 @@ export const highlightPerDragEnabledProperty = new Property<BarLineChartViewBase
   valueConverter: (v) => String(v) === 'true',
 });
 highlightPerDragEnabledProperty.register(BarLineChartViewBase);
+
+// Viewport property
+export const viewPortOffsetsProperty = new Property<BarLineChartViewBase, ViewPortOffset>({
+  name: 'viewPortOffsets',
+  defaultValue: null,
+  affectsLayout: false,
+});
+viewPortOffsetsProperty.register(BarLineChartViewBase);
 
 ////////////////////////////////////////////////////////////////////////////////////////
 // Pie Chart specific properties

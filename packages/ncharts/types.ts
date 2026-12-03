@@ -444,6 +444,8 @@ export interface LineDataSetConfig extends DataSetConfigLineRadar {
   circleHoleColor?: ChartColor;
   /** Draw circle hole */
   drawCircleHole?: boolean;
+  /** Circle hole radius at data points */
+  circleHoleRadius?: number;
   /** Dashed line configuration */
   dashedLine?: {
     lineLength: number;
@@ -651,6 +653,14 @@ export interface CandleDataSetConfig extends DataSetConfigLineScatterCandleRadar
   increasingColor?: ChartColor;
   /** Increasing candle paint style */
   increasingPaintStyle?: PaintStyle;
+  /** Fixed candle body width in dp. */
+  candleWidth?: number;
+  /** Corner radius of the candle body in dp. */
+  candleCornerRadius?: number;
+  /** Additional vertical padding on each side of the candle body in dp. Defaults to 0. */
+  candleVerticalPadding?: number;
+  /** The minimum height of the candle  */
+  candleMinHeight?: number;
 }
 
 export interface CandleDataEntry {

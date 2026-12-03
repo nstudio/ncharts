@@ -1,13 +1,14 @@
 /**
  * CombinedChart - iOS Implementation
  */
-import { CombinedChartBase, ChartAnimation, LegendConfig, XAxisConfig, ChartDescription, MarkerConfig, Highlight, LineDataSetConfig, BarDataSetConfig, ScatterDataSetConfig, BubbleDataSetConfig, CandleDataSetConfig, CombinedChartData, nchartsLog, nchartsError, DrawOrderCombinedChart, ViewPortOffset, extraOffsetsProperty, animationProperty, touchEnabledProperty, dragEnabledProperty, scaleEnabledProperty, pinchZoomProperty, highlightPerDragEnabledProperty, highlightPerTapEnabledProperty } from '../common';
+import { CombinedChartBase, ChartAnimation, LegendConfig, XAxisConfig, ChartDescription, MarkerConfig, Highlight, LineDataSetConfig, BarDataSetConfig, ScatterDataSetConfig, BubbleDataSetConfig, CandleDataSetConfig, CombinedChartData, nchartsLog, nchartsError, DrawOrderCombinedChart, ViewPortOffset, extraOffsetsProperty, animationProperty, touchEnabledProperty, dragEnabledProperty, scaleEnabledProperty, pinchZoomProperty, highlightPerDragEnabledProperty, highlightPerTapEnabledProperty, viewPortOffsetsProperty } from '../common';
 import { toUIColor, parseEasingIOS, parseLineChartModeIOS, parseScatterShapeIOS } from './utils';
 import { applyNoDataTextColorIOS, applyLegendIOS, applyXAxisIOS, applyYAxisDualIOS, applyDescriptionIOS, applyMarkerIOS } from './style-helpers.ios';
 import { NSCustomValueLabelsArrayChartValueFormatter } from './formatters/custom-labels-array-formatter.ios';
 import { NSSuffixValueFormatter } from './formatters/suffix-value-formatter.ios';
 import { NSCombinedChartRenderer } from './renderers/combined-chart-renderer.ios';
 import { ChartPagingDetector } from './chart-paging-detector/chart-paging-detector';
+import { needsCustomCandleRenderer } from './renderers/candlestick-chart-renderer.ios';
 
 @NativeClass()
 class CombinedChartViewDelegateImpl extends NSObject implements ChartViewDelegate {
@@ -60,7 +61,16 @@ function applyLineDataSetConfig(dataSet: LineChartDataSet, config: LineDataSetCo
     const color = toUIColor(config.color);
     if (color) dataSet.setColor(color);
   }
-
+  if (config.circleColors?.length) {
+    const colors: UIColor[] = [];
+    for (const c of config.circleColors) {
+      colors.push(toUIColor(c) ?? UIColor.clearColor);
+    }
+    dataSet.circleColors = NSArray.arrayWithArray(colors);
+  } else if (config.circleColor) {
+    const color = toUIColor(config.circleColor);
+    if (color) dataSet.setCircleColor(color);
+  }
   if (config.highlightEnabled !== undefined) dataSet.highlightEnabled = config.highlightEnabled;
   if (config.drawValues !== undefined) dataSet.drawValuesEnabled = config.drawValues;
   if (config.valueTextSize !== undefined) dataSet.valueFont = dataSet.valueFont.fontWithSize(config.valueTextSize);
@@ -75,7 +85,7 @@ function applyLineDataSetConfig(dataSet: LineChartDataSet, config: LineDataSetCo
   if (config.lineWidth !== undefined) dataSet.lineWidth = config.lineWidth;
   if (config.drawCircles !== undefined) dataSet.drawCirclesEnabled = config.drawCircles;
   if (config.circleRadius !== undefined) dataSet.circleRadius = config.circleRadius;
-  if (config.circleColor) dataSet.setCircleColor(toUIColor(config.circleColor));
+  if (config.circleHoleRadius !== undefined) dataSet.circleHoleRadius = config.circleHoleRadius;
   if (config.circleHoleColor) dataSet.circleHoleColor = toUIColor(config.circleHoleColor);
   if (config.drawCircleHole !== undefined) dataSet.drawCircleHoleEnabled = config.drawCircleHole;
   if (config.drawFilled !== undefined) dataSet.drawFilledEnabled = config.drawFilled;
@@ -272,7 +282,7 @@ export class CombinedChart extends CombinedChartBase {
     if (this.xAxis) this._applyXAxis(this.xAxis);
     if ((this as any).yAxis) this._applyYAxis((this as any).yAxis);
     if (this.chartDescription) this._applyDescription(this.chartDescription);
-
+    if (this.marker) this._applyMarker(this.marker);
     if (this.data) this.applyData();
   }
 
@@ -469,19 +479,22 @@ export class CombinedChart extends CombinedChartBase {
     // hence after each data update an animation needs to be executed
     if (this.animation) this._applyAnimation(this.animation);
   }
-
-  private _updateCustomRenderer() {
-    const barConfigs = this.data?.barData?.dataSets?.map((ds) => ds.config).filter(Boolean) ?? [];
-    const plotBandConfigs = this.yAxis?.plotBands;
-    const needsCustomRenderer = plotBandConfigs || barConfigs.some((cfg) => cfg?.drawValuesInside);
-    if (!needsCustomRenderer) {
-      this._combinedRenderer?.detach();
-      this._combinedRenderer = null;
-    } else if (this._combinedRenderer) {
-      if (barConfigs) this._combinedRenderer.updateBarConfigs(barConfigs);
-      if (plotBandConfigs) this._combinedRenderer.updatePlotBands(plotBandConfigs);
-    } else {
-      this._combinedRenderer = NSCombinedChartRenderer.create(this._native, barConfigs, this.yAxis?.plotBands);
+  private _updateCustomRenderer(): void {
+    if (this._native) {
+      const barConfigs = this.data?.barData?.dataSets?.map((ds) => ds.config ?? {}) ?? [];
+      const candleConfigs = this.data?.candleData?.dataSets?.map((ds) => ds.config ?? {}) ?? [];
+      const plotBandConfigs = this.yAxis?.plotBands;
+      const needsCustomRenderer = plotBandConfigs?.length || barConfigs.some((cfg) => cfg.drawValuesInside) || needsCustomCandleRenderer(candleConfigs);
+      if (!needsCustomRenderer) {
+        this._combinedRenderer?.detach();
+        this._combinedRenderer = null;
+      } else if (this._combinedRenderer) {
+        this._combinedRenderer.updateBarConfigs(barConfigs);
+        this._combinedRenderer.updatePlotBands(plotBandConfigs);
+        this._combinedRenderer.updateCandleConfigs(candleConfigs);
+      } else {
+        this._combinedRenderer = NSCombinedChartRenderer.create(this._native, barConfigs, plotBandConfigs, candleConfigs);
+      }
     }
   }
 
@@ -556,6 +569,17 @@ export class CombinedChart extends CombinedChartBase {
     if (this._native && value) {
       this._native.setExtraOffsetsWithLeftTopRightBottom(value.left, value.top, value.right, value.bottom);
       this._native.notifyDataSetChanged();
+      this._native.setNeedsDisplay();
+    }
+  }
+
+  [viewPortOffsetsProperty.setNative](value: ViewPortOffset): void {
+    if (this._native) {
+      if (value?.left != null && value.top != null && value.right != null && value.bottom != null) {
+        this._native.setViewPortOffsetsWithLeftTopRightBottom(value.left, value.top, value.right, value.bottom);
+      } else {
+        this._native.resetViewPortOffsets();
+      }
       this._native.setNeedsDisplay();
     }
   }

@@ -72,6 +72,7 @@ function applyLineDataSetConfig(dataSet: com.github.mikephil.charting.data.LineD
     const color = toAndroidColor(config.circleColor);
     if (color !== undefined) dataSet.setCircleColor(color);
   }
+  if (config.circleHoleRadius !== undefined) dataSet.setCircleHoleRadius(config.circleHoleRadius);
   if (config.circleHoleColor) {
     const color = toAndroidColor(config.circleHoleColor);
     if (color !== undefined) dataSet.setCircleHoleColor(color);

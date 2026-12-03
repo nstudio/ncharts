@@ -50,6 +50,7 @@ function applyLineDataSetConfig(dataSet: LineChartDataSet, config: LineDataSetCo
     const color = toUIColor(config.circleColor);
     if (color) dataSet.setCircleColor(color);
   }
+  if (config.circleHoleRadius !== undefined) dataSet.circleHoleRadius = config.circleHoleRadius;
   if (config.circleHoleColor) dataSet.circleHoleColor = toUIColor(config.circleHoleColor);
   if (config.drawCircleHole !== undefined) dataSet.drawCircleHoleEnabled = config.drawCircleHole;
   if (config.valueFormatter === 'number' || config.valueFormatter === 'suffix' || config.valueFormatter === 'percent') {

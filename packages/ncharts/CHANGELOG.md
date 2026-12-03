@@ -1,3 +1,15 @@
+## 1.1.5 (2026-11-30)
+
+### 🚀 Features
+- support for fixed viewport offsets (`viewPortOffsets`) on iOS and Android.
+- support for individual circle colors (`circleColors`) in line datasets.
+- support for configurable circle hole radius on both platforms.
+- custom CandleStick renderers for iOS and Android with support for:
+    - Fixed candle body width (`candleWidth`).
+    - Rounded candle body corners (`candleCornerRadius`).
+    - Vertical candle body padding (`candleVerticalPadding`).
+    - Minimum candle body height (`candleMinHeight`).
+
 ## 1.1.4 (2026-11-30)
 
 ### 🩹 Fixes

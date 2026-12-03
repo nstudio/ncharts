@@ -1,13 +1,15 @@
 /**
  * CombinedChart - Android Implementation
  */
-import { CombinedChartBase, ChartAnimation, LegendConfig, XAxisConfig, ChartDescription, MarkerConfig, Highlight, LineDataSetConfig, BarDataSetConfig, ScatterDataSetConfig, BubbleDataSetConfig, CandleDataSetConfig, CombinedChartData, nchartsLog, nchartsError, DrawOrderCombinedChart, ViewPortOffset, extraOffsetsProperty, animationProperty, touchEnabledProperty, dragEnabledProperty, scaleEnabledProperty, pinchZoomProperty, highlightPerDragEnabledProperty, highlightPerTapEnabledProperty } from '../common';
+import { CombinedChartBase, ChartAnimation, LegendConfig, XAxisConfig, ChartDescription, MarkerConfig, Highlight, LineDataSetConfig, BarDataSetConfig, ScatterDataSetConfig, BubbleDataSetConfig, CandleDataSetConfig, CombinedChartData, nchartsLog, nchartsError, DrawOrderCombinedChart, ViewPortOffset, extraOffsetsProperty, animationProperty, touchEnabledProperty, dragEnabledProperty, scaleEnabledProperty, pinchZoomProperty, highlightPerDragEnabledProperty, highlightPerTapEnabledProperty, viewPortOffsetsProperty } from '../common';
 import { toAndroidColor } from './utils';
 import { applyNoDataTextColorAndroid, applyLegendAndroid, applyXAxisAndroid, applyYAxisDualAndroid, applyDescriptionAndroid, applyMarkerAndroid } from './style-helpers.android';
 import { NSCustomLabelsArrayFormatter } from './formatters/custom-labels-array-formatter.android';
 import { NSCombinedChartRenderer } from './renderers/combined-chart-renderer.android';
 import { NSSuffixValueFormatter } from './formatters/suffix-value-formatter.android';
 import { ChartPagingDetector } from './chart-paging-detector/chart-paging-detector';
+import { Utils } from '@nativescript/core';
+import { needsCustomCandleRenderer } from './renderers/candlestick-chart-renderer.android';
 
 function applyLineDataSetConfig(dataSet: com.github.mikephil.charting.data.LineDataSet, config: LineDataSetConfig, retainedDataObjects: com.github.mikephil.charting.formatter.ValueFormatter[]): void {
   if (!dataSet || !config) return;
@@ -23,6 +25,16 @@ function applyLineDataSetConfig(dataSet: com.github.mikephil.charting.data.LineD
       if (color !== undefined) colors.add(java.lang.Integer.valueOf(color));
     });
     dataSet.setColors(colors);
+  }
+  if (config.circleColors?.length) {
+    const colors = new java.util.ArrayList<java.lang.Integer>();
+    for (const c of config.circleColors) {
+      colors.add(java.lang.Integer.valueOf(toAndroidColor(c) ?? android.graphics.Color.TRANSPARENT));
+    }
+    dataSet.setCircleColors(colors);
+  } else if (config.circleColor) {
+    const color = toAndroidColor(config.circleColor);
+    if (color != null) dataSet.setCircleColor(color);
   }
   if (config.highlightEnabled !== undefined) dataSet.setHighlightEnabled(config.highlightEnabled);
   if (config.drawValues !== undefined) dataSet.setDrawValues(config.drawValues);
@@ -51,6 +63,7 @@ function applyLineDataSetConfig(dataSet: com.github.mikephil.charting.data.LineD
     const color = toAndroidColor(config.circleColor);
     if (color !== undefined) dataSet.setCircleColor(color);
   }
+  if (config.circleHoleRadius !== undefined) dataSet.setCircleHoleRadius(config.circleHoleRadius);
   if (config.circleHoleColor) {
     const color = toAndroidColor(config.circleHoleColor);
     if (color !== undefined) dataSet.setCircleHoleColor(color);
@@ -347,6 +360,7 @@ export class CombinedChart extends CombinedChartBase {
     if (this.xAxis) this._applyXAxis(this.xAxis);
     if ((this as any).yAxis) this._applyYAxis((this as any).yAxis);
     if (this.chartDescription) this._applyDescription(this.chartDescription);
+    if (this.marker) this._applyMarker(this.marker);
     if (this.data) this.applyData();
   }
 
@@ -529,13 +543,14 @@ export class CombinedChart extends CombinedChartBase {
 
   private _updateCustomRenderer() {
     const barConfigs = this.data?.barData?.dataSets?.map((ds) => ds.config ?? {}) ?? [];
-    const needsCustomRenderer = this.yAxis?.plotBands?.length || barConfigs.some((cfg) => cfg?.drawValuesInside);
+    const candleConfigs = this.data?.candleData?.dataSets?.map((ds) => ds.config ?? {}) ?? [];
+    const needsCustomRenderer = this.yAxis?.plotBands?.length || barConfigs.some((cfg) => cfg?.drawValuesInside) || needsCustomCandleRenderer(candleConfigs);
     if (!needsCustomRenderer) {
       this._combinedRenderer?.detach();
       this._combinedRenderer = null;
     } else {
       this._combinedRenderer?.detach();
-      this._combinedRenderer = NSCombinedChartRenderer.create(this._native, barConfigs, this.yAxis?.plotBands);
+      this._combinedRenderer = NSCombinedChartRenderer.create(this._native, barConfigs, this.yAxis?.plotBands, candleConfigs);
       this._native!.notifyDataSetChanged();
     }
   }
@@ -600,6 +615,16 @@ export class CombinedChart extends CombinedChartBase {
   [extraOffsetsProperty.setNative](value: ViewPortOffset) {
     if (this._native && value) {
       this._native.setExtraOffsets(value.left, value.top, value.right, value.bottom);
+      this._native.invalidate();
+    }
+  }
+  [viewPortOffsetsProperty.setNative](value: ViewPortOffset): void {
+    if (this._native) {
+      if (value?.left != null && value.top != null && value.right != null && value.bottom != null) {
+        this._native.setViewPortOffsets(Utils.layout.toDevicePixels(value.left), Utils.layout.toDevicePixels(value.top), Utils.layout.toDevicePixels(value.right), Utils.layout.toDevicePixels(value.bottom));
+      } else {
+        this._native.resetViewPortOffsets();
+      }
       this._native.invalidate();
     }
   }
